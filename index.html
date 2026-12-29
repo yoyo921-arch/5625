@@ -1,0 +1,1962 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>異星求生：餘燼 | Exo-Survivor</title>
+  <style>
+    :root {
+      --bg-deep: #0b0e1c;
+      --bg-panel: rgba(15, 22, 42, 0.88);
+      --border-subtle: rgba(100, 220, 255, 0.24);
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #f59e0b;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --hp-color: #f43f5e;
+      --o2-color: #38bdf8;
+      --food-color: #34d399;
+      --energy-color: #facc15;
+      --beacon-color: #c084fc;
+      --radius: 16px;
+      --shadow-glow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      overflow-x: hidden;
+      line-height: 1.45;
+    }
+
+    /* 背景異星星空與地平線 */
+    .cosmos-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 75% 22%, rgba(99, 102, 241, 0.24), transparent 42%),
+                  radial-gradient(circle at 20% 80%, rgba(20, 184, 166, 0.16), transparent 48%),
+                  linear-gradient(180deg, #070a15 0%, #10162d 58%, #1d1530 100%);
+      transition: background 1.2s ease;
+    }
+
+    .cosmos-bg.day-storm {
+      background: radial-gradient(circle at 60% 30%, rgba(245, 158, 11, 0.3), transparent 46%),
+                  linear-gradient(180deg, #1a121b 0%, #2d1b24 62%, #3a231c 100%);
+    }
+
+    .cosmos-bg.day-aurora {
+      background: radial-gradient(circle at 40% 15%, rgba(52, 211, 153, 0.26), transparent 50%),
+                  radial-gradient(circle at 75% 25%, rgba(167, 139, 250, 0.25), transparent 45%),
+                  linear-gradient(180deg, #06101c 0%, #0d2233 60%, #171b33 100%);
+    }
+
+    .cosmos-bg.day-rad {
+      background: radial-gradient(circle at 50% 20%, rgba(244, 63, 94, 0.24), transparent 50%),
+                  linear-gradient(180deg, #130b16 0%, #261428 60%, #1f162a 100%);
+    }
+
+    .stars-layer { position: absolute; inset: 0; }
+
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: #ffffff;
+      opacity: 0.7;
+      animation: twinkle var(--dur, 4s) ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.2; transform: scale(0.8); }
+      100% { opacity: 0.95; transform: scale(1.25); }
+    }
+
+    .planet-orb {
+      position: absolute;
+      top: 7%;
+      right: 8%;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #7dd3fc, #3b82f6 42%, #1e1b4b 82%);
+      box-shadow: 0 0 60px rgba(56, 189, 248, 0.28), inset -18px -14px 28px rgba(0,0,0,0.65);
+      opacity: 0.65;
+      animation: floatOrb 12s ease-in-out infinite;
+    }
+
+    @keyframes floatOrb {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .horizon-svg {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 22vh;
+      min-height: 120px;
+      opacity: 0.88;
+    }
+
+    /* 主容器 */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1220px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 12px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-glow);
+    }
+
+    /* 頂部目標與按鈕列 */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .game-title-mini {
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #f8fafc;
+    }
+
+    .goal-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      flex: 1 1 320px;
+      justify-content: center;
+    }
+
+    .goal-box {
+      min-width: 190px;
+      flex: 1 1 200px;
+      max-width: 280px;
+    }
+
+    .goal-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #e2e8f0;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .fill-beacon {
+      background: linear-gradient(90deg, #38bdf8, #a78bfa, #e879f9);
+      box-shadow: 0 0 12px rgba(192, 132, 252, 0.65);
+    }
+
+    .fill-day {
+      background: linear-gradient(90deg, #34d399, #38bdf8);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* 按鈕樣式 */
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text-main);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: rgba(51, 65, 85, 0.95);
+      border-color: var(--cyan);
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.26);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: rgba(125, 211, 252, 0.65);
+      color: #ffffff;
+      box-shadow: 0 4px 18px rgba(14, 165, 233, 0.35);
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, #d97706, #ea580c);
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.32);
+    }
+
+    .btn-amber.pulse-ready {
+      animation: glowReady 1.2s ease-in-out infinite;
+    }
+
+    @keyframes glowReady {
+      0%, 100% { box-shadow: 0 0 12px rgba(251, 191, 36, 0.45); transform: scale(1); }
+      50% { box-shadow: 0 0 28px rgba(251, 191, 36, 0.95); transform: scale(1.04); }
+    }
+
+    /* 四項核心生存指標 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-card {
+      position: relative;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(12, 18, 34, 0.9);
+      border: 2px solid rgba(148, 163, 184, 0.22);
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .stat-card.danger {
+      border-color: rgba(244, 63, 94, 0.9);
+      animation: pulseDanger 1.3s infinite;
+    }
+
+    @keyframes pulseDanger {
+      0%, 100% { box-shadow: 0 0 0 rgba(244, 63, 94, 0); }
+      50% { box-shadow: 0 0 20px rgba(244, 63, 94, 0.55); }
+    }
+
+    .stat-card.preview-gain {
+      border-color: #34d399 !important;
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.45) !important;
+      transform: translateY(-2px);
+    }
+
+    .stat-card.preview-loss {
+      border-color: #fb7185 !important;
+      box-shadow: 0 0 20px rgba(251, 113, 133, 0.45) !important;
+      transform: translateY(-2px);
+    }
+
+    .stat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+
+    .stat-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .drain-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      white-space: nowrap;
+    }
+
+    .drain-badge.safe {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .stat-val-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .stat-val {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .stat-preview-tag {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .stat-preview-tag.show-gain {
+      opacity: 1;
+      background: rgba(52, 211, 153, 0.22);
+      color: #6ee7b7;
+    }
+
+    .stat-preview-tag.show-loss {
+      opacity: 1;
+      background: rgba(251, 113, 133, 0.22);
+      color: #fda4af;
+    }
+
+    .stat-bar {
+      height: 8px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* 簡潔環境事件卡 */
+    .event-banner {
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-left: 5px solid var(--cyan);
+    }
+
+    .event-banner.warn { border-left-color: var(--amber); }
+    .event-banner.danger { border-left-color: var(--rose); }
+    .event-banner.good { border-left-color: var(--emerald); }
+
+    .event-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 280px;
+    }
+
+    .event-icon { font-size: 1.6rem; }
+
+    .event-title {
+      font-size: 0.96rem;
+      font-weight: 800;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .event-effect-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fef08a;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .buff-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+
+    /* 行動力與操作列 */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+    }
+
+    .ap-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ap-label {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+
+    .ap-orbs {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ap-orb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      opacity: 0.38;
+      transition: all 0.25s ease;
+    }
+
+    .ap-orb.active {
+      opacity: 1;
+      background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
+      border-color: #fde047;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.78);
+    }
+
+    .ap-count-text {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #fde047;
+      margin-left: 4px;
+    }
+
+    .turn-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 智慧提示條 */
+    .hint-bar {
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #e0f2fe;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-bar.urgent {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #ffe4e6;
+    }
+
+    .hint-bar.ready {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(251, 191, 36, 0.58);
+      color: #fef3c7;
+    }
+
+    /* 手牌區 */
+    .hand-panel {
+      padding: 14px;
+    }
+
+    .hand-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: 14px;
+      padding: 12px;
+      background: linear-gradient(165deg, rgba(24, 34, 64, 0.96), rgba(11, 16, 33, 0.98));
+      border: 2px solid rgba(148, 163, 184, 0.28);
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+      min-height: 238px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: var(--card-accent, var(--cyan));
+    }
+
+    .card:hover:not(.disabled) {
+      transform: translateY(-7px);
+      border-color: var(--card-accent, var(--cyan));
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45), 0 0 20px var(--card-glow, rgba(56, 189, 248, 0.38));
+    }
+
+    .card.type-explore { --card-accent: #38bdf8; --card-glow: rgba(56, 189, 248, 0.38); }
+    .card.type-supply  { --card-accent: #34d399; --card-glow: rgba(52, 211, 153, 0.38); }
+    .card.type-build   { --card-accent: #f59e0b; --card-glow: rgba(245, 158, 11, 0.38); }
+    .card.type-event   { --card-accent: #a78bfa; --card-glow: rgba(167, 139, 250, 0.38); }
+    .card.type-med     { --card-accent: #fb7185; --card-glow: rgba(251, 113, 133, 0.38); }
+
+    .card.disabled {
+      opacity: 0.5;
+      filter: grayscale(0.35);
+      cursor: not-allowed;
+    }
+
+    .card.keep-selected {
+      border-color: #c084fc;
+      box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.55), 0 0 18px rgba(192, 132, 252, 0.4);
+    }
+
+    .card.playing {
+      animation: cardFlyOut 0.32s ease forwards;
+      pointer-events: none;
+    }
+
+    @keyframes cardFlyOut {
+      0% { transform: scale(1) translateY(0); opacity: 1; }
+      100% { transform: scale(0.86) translateY(-48px); opacity: 0; }
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .card-cost-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.2);
+      border: 1.5px solid #facc15;
+      color: #fef08a;
+    }
+
+    .card-type-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--card-accent);
+    }
+
+    .card-icon {
+      font-size: 2.3rem;
+      text-align: center;
+      margin: 4px 0 4px;
+      filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: 8px;
+      color: #f8fafc;
+    }
+
+    /* 標籤化效果晶片 */
+    .effect-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+      margin-bottom: 10px;
+      flex: 1;
+      align-content: flex-start;
+    }
+
+    .fx-chip {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .fx-green  { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+    .fx-red    { background: rgba(251, 113, 133, 0.2); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.4); }
+    .fx-blue   { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .fx-yellow { background: rgba(250, 204, 21, 0.2); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.4); }
+    .fx-purple { background: rgba(192, 132, 252, 0.22); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.45); }
+
+    .no-ap-banner {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-align: center;
+      color: #fca5a5;
+      margin-bottom: 6px;
+    }
+
+    .card-keep-btn {
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.75);
+      color: #cbd5e1;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .card-keep-btn:hover {
+      border-color: var(--violet);
+      color: #ede9fe;
+    }
+
+    .card-keep-btn.active {
+      background: rgba(126, 34, 206, 0.85);
+      border-color: #d8b4fe;
+      color: #fff;
+    }
+
+    /* 底部精簡近 3 筆紀錄 */
+    .recent-log-bar {
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .recent-log-text {
+      flex: 1 1 260px;
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+
+    /* 浮動數值層 */
+    .float-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 95;
+    }
+
+    .float-text {
+      position: fixed;
+      font-weight: 900;
+      font-size: 1.05rem;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+      animation: floatUp 1.2s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -56px) scale(1.15); }
+    }
+
+    /* 覆蓋層 Modal */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 8, 19, 0.84);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal {
+      width: 100%;
+      max-width: 580px;
+      padding: 24px 22px;
+      border-radius: 20px;
+      background: linear-gradient(160deg, rgba(17, 24, 48, 0.98), rgba(10, 14, 29, 0.98));
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 1.8rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #7dd3fc, #c4b5fd, #fde68a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    .modal-sub {
+      font-size: 0.82rem;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      margin-bottom: 16px;
+    }
+
+    /* 3 步驟圖文教學卡 */
+    .tutorial-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .tut-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+
+    .tut-step {
+      font-size: 1.2rem;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .diff-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .diff-btn {
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.55);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .diff-btn strong { display: block; font-size: 0.95rem; margin-bottom: 2px; }
+    .diff-btn span { font-size: 0.72rem; color: var(--text-dim); }
+
+    .diff-btn.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+    }
+
+    /* 跨日轉場卡片 */
+    .day-transition-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(7, 10, 22, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .day-transition-overlay.hidden { display: none; }
+
+    .day-trans-box {
+      background: rgba(17, 25, 48, 0.96);
+      border: 1.5px solid rgba(167, 139, 250, 0.55);
+      border-radius: 18px;
+      padding: 24px 32px;
+      text-align: center;
+      min-width: 280px;
+      max-width: 420px;
+      box-shadow: 0 0 40px rgba(167, 139, 250, 0.28);
+    }
+
+    .day-trans-title {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: #fde68a;
+      margin-bottom: 8px;
+    }
+
+    .day-trans-list {
+      font-size: 0.9rem;
+      color: #e2e8f0;
+      line-height: 1.7;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .result-box {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 10px 8px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .result-box .num { font-size: 1.35rem; font-weight: 800; color: #fde68a; }
+    .result-box .lbl { font-size: 0.74rem; color: var(--text-dim); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hand-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .tutorial-grid { grid-template-columns: 1fr; }
+      .card { min-height: 215px; padding: 10px; }
+      .card-icon { font-size: 1.8rem; }
+      .card-title { font-size: 0.9rem; }
+      .planet-orb { width: 76px; height: 76px; right: 4%; top: 3%; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 背景異星場景 -->
+  <div class="cosmos-bg" id="cosmosBg">
+    <div class="stars-layer" id="starsLayer"></div>
+    <div class="planet-orb"></div>
+    <svg class="horizon-svg" viewBox="0 0 1440 220" preserveAspectRatio="none">
+      <path fill="#141328" d="M0,120 L140,85 L290,130 L470,65 L640,125 L820,78 L990,118 L1190,62 L1340,105 L1440,88 L1440,220 L0,220 Z" />
+      <path fill="#0b0d1d" d="M0,158 L190,128 L370,162 L560,118 L760,152 L960,122 L1170,160 L1320,132 L1440,150 L1440,220 L0,220 Z" />
+    </svg>
+  </div>
+
+  <!-- 浮動數值層 -->
+  <div class="float-layer" id="floatLayer"></div>
+
+  <!-- 遊戲主體 -->
+  <div class="app-shell">
+    <!-- 頂部目標列 -->
+    <header class="panel top-bar">
+      <div class="brand-group">
+        <span style="font-size:1.5rem;">🪐</span>
+        <div>
+          <div class="game-title-mini">異星求生：餘燼</div>
+          <div style="font-size:0.72rem; color:var(--text-dim);" id="diffBadge">標準模式</div>
+        </div>
+      </div>
+
+      <div class="goal-pills">
+        <div class="goal-box">
+          <div class="goal-label">
+            <span>📡 救援信標</span>
+            <span id="beaconText" style="color:#e9d5ff;">0% / 100%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill fill-beacon" id="beaconFill"></div>
+          </div>
+        </div>
+
+        <div class="goal-box">
+          <div class="goal-label">
+            <span>📅 存活天數</span>
+            <span id="dayText" style="color:#a7f3d0;">第 1 / 12 天</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill fill-day" id="dayFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn" id="helpBtn">❓ 規則</button>
+        <button class="btn" id="openLogBtn">📜 紀錄</button>
+        <button class="btn" id="restartTopBtn">↻ 重開</button>
+      </div>
+    </header>
+
+    <!-- 四項核心生存指標 (含每日消耗預覽 & 滑鼠懸停閃爍) -->
+    <section class="stats-grid">
+      <div class="stat-card" id="cardHp">
+        <div class="stat-top">
+          <span class="stat-name">❤️ 生命</span>
+          <span class="drain-badge safe" id="drainHp">不會自動扣</span>
+        </div>
+        <div class="stat-val-row">
+          <span class="stat-val" id="valHp" style="color:var(--hp-color)">88</span>
+          <span class="stat-preview-tag" id="prevHp"></span>
+        </div>
+        <div class="stat-bar">
+          <div class="stat-bar-fill" id="barHp" style="width:88%; background:var(--hp-color);"></div>
+        </div>
+      </div>
+
+      <div class="stat-card" id="cardO2">
+        <div class="stat-top">
+          <span class="stat-name">🫧 氧氣</span>
+          <span class="drain-badge" id="drainO2">-10 / 天</span>
+        </div>
+        <div class="stat-val-row">
+          <span class="stat-val" id="valO2" style="color:var(--o2-color)">88</span>
+          <span class="stat-preview-tag" id="prevO2"></span>
+        </div>
+        <div class="stat-bar">
+          <div class="stat-bar-fill" id="barO2" style="width:88%; background:var(--o2-color);"></div>
+        </div>
+      </div>
+
+      <div class="stat-card" id="cardFood">
+        <div class="stat-top">
+          <span class="stat-name">🍞 食物</span>
+          <span class="drain-badge" id="drainFood">-10 / 天</span>
+        </div>
+        <div class="stat-val-row">
+          <span class="stat-val" id="valFood" style="color:var(--food-color)">88</span>
+          <span class="stat-preview-tag" id="prevFood"></span>
+        </div>
+        <div class="stat-bar">
+          <div class="stat-bar-fill" id="barFood" style="width:88%; background:var(--food-color);"></div>
+        </div>
+      </div>
+
+      <div class="stat-card" id="cardEnergy">
+        <div class="stat-top">
+          <span class="stat-name">🔋 電力</span>
+          <span class="drain-badge" id="drainEnergy">-6 / 天</span>
+        </div>
+        <div class="stat-val-row">
+          <span class="stat-val" id="valEnergy" style="color:var(--energy-color)">72</span>
+          <span class="stat-preview-tag" id="prevEnergy"></span>
+        </div>
+        <div class="stat-bar">
+          <div class="stat-bar-fill" id="barEnergy" style="width:72%; background:var(--energy-color);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 簡潔環境事件卡 -->
+    <section class="panel event-banner" id="eventBanner">
+      <div class="event-left">
+        <span class="event-icon" id="eventIcon">🌌</span>
+        <div class="event-title">
+          <span id="eventTitle">平靜的異星暮色</span>
+          <span class="event-effect-pill" id="eventEffectPill">沒有額外扣血</span>
+        </div>
+      </div>
+      <div class="buff-chips" id="buffChips"></div>
+    </section>
+
+    <!-- 行動力與操作列 -->
+    <section class="panel control-bar">
+      <div class="ap-group">
+        <span class="ap-label">行動力：</span>
+        <div class="ap-orbs" id="apOrbs"></div>
+        <span class="ap-count-text" id="apCountText">3/3</span>
+      </div>
+      <div class="turn-buttons">
+        <button class="btn" id="redrawBtn">🔄 重抽手牌 (1⚡)</button>
+        <button class="btn btn-amber" id="endDayBtn">🌙 結束今天 (結算消耗)</button>
+      </div>
+    </section>
+
+    <!-- 智慧提示條 -->
+    <div class="hint-bar" id="hintBar">
+      <span>💡</span>
+      <span id="hintText">提示：點擊下方卡牌即可使用；滑鼠移到卡牌上可預覽上方數值變化！</span>
+    </div>
+
+    <!-- 手牌區 -->
+    <section class="panel hand-panel">
+      <div class="hand-grid" id="handGrid"></div>
+    </section>
+
+    <!-- 底部精簡最近紀錄 -->
+    <footer class="panel recent-log-bar">
+      <span class="recent-log-text" id="recentLogText">📝 準備好就點擊上方卡牌開始第一天的行動！</span>
+      <span style="font-size:0.74rem;" id="deckCountText">牌庫 15 · 棄牌 0</span>
+    </footer>
+  </div>
+
+  <!-- 跨日轉場畫面 -->
+  <div class="day-transition-overlay hidden" id="dayTransOverlay">
+    <div class="day-trans-box">
+      <div class="day-trans-title" id="dayTransTitle">🌙 進入第 2 天</div>
+      <div class="day-trans-list" id="dayTransList"></div>
+    </div>
+  </div>
+
+  <!-- 開始畫面 / 3 步驟圖文教學 -->
+  <div class="overlay" id="startOverlay">
+    <div class="modal">
+      <div class="modal-title">異星求生：餘燼</div>
+      <div class="modal-sub">3 秒看懂怎麼玩</div>
+
+      <div class="tutorial-grid">
+        <div class="tut-card">
+          <span class="tut-step">1️⃣ 🏆</span>
+          <strong>怎麼贏？</strong><br>
+          把「救援信標」充到 <strong>100%</strong>，或撐過 <strong>12 天</strong>。
+        </div>
+        <div class="tut-card">
+          <span class="tut-step">2️⃣ ⚡</span>
+          <strong>怎麼玩？</strong><br>
+          每天有 <strong>3 點行動力</strong>，點擊下方卡牌就能使用。
+        </div>
+        <div class="tut-card">
+          <span class="tut-step">3️⃣ ⚠️</span>
+          <strong>怎麼輸？</strong><br>
+          生命、氧氣、食物、電力，<strong>任何一項歸零</strong>就失敗。
+        </div>
+      </div>
+
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="easy">
+          <strong>輕鬆</strong>
+          <span>資源多 · 消耗少</span>
+        </button>
+        <button class="diff-btn active" data-diff="normal">
+          <strong>標準</strong>
+          <span>推薦初次遊玩</span>
+        </button>
+        <button class="diff-btn" data-diff="hard">
+          <strong>嚴苛</strong>
+          <span>高壓挑戰生存</span>
+        </button>
+      </div>
+
+      <button class="btn btn-primary" id="startGameBtn" style="width:100%; padding:13px; font-size:1.05rem;">🚀 開始求生</button>
+    </div>
+  </div>
+
+  <!-- 規則說明彈窗 -->
+  <div class="overlay hidden" id="helpOverlay">
+    <div class="modal" style="text-align:left;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <strong style="font-size:1.2rem; color:#7dd3fc;">❓ 快速規則說明</strong>
+        <button class="btn" id="closeHelpBtn">關閉</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:0.9rem; color:#e2e8f0; line-height:1.6;">
+        <div>🏆 <strong>勝利條件</strong>：將「救援信標」推進到 <strong>100%</strong> 即可立即呼叫救援獲勝！</div>
+        <div>💀 <strong>失敗條件</strong>：生命、氧氣、食物、電力任一歸零；或第 12 天結束時信標仍未達 100%。</div>
+        <div>⚡ <strong>行動力 (AP)</strong>：每天恢復 3 點，每張卡左上角標示需要的 ⚡ 數量。用完後點擊「結束今天」。</div>
+        <div>📌 <strong>鎖定保留</strong>：點擊卡牌底部的「📌 鎖定保留」，這張卡明天會繼續留在手上不棄掉！</div>
+        <div>🛡️ <strong>護盾</strong>：可以完全抵擋一次夜晚的異星生物攻擊或環境扣血。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結算畫面 -->
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <div class="modal-title" id="endTitle">救援船抵達！</div>
+      <div class="modal-sub" id="endSub">SURVIVAL VICTORY</div>
+      <p id="endReason" style="font-size:0.96rem; color:#e2e8f0; margin-bottom:10px; line-height:1.6;"></p>
+      <div class="result-stats">
+        <div class="result-box">
+          <div class="num" id="resDays">12</div>
+          <div class="lbl">存活天數</div>
+        </div>
+        <div class="result-box">
+          <div class="num" id="resBeacon">100%</div>
+          <div class="lbl">救援信標</div>
+        </div>
+        <div class="result-box">
+          <div class="num" id="resCards">0</div>
+          <div class="lbl">使用卡牌數</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="retryBtn" style="width:100%; padding:13px; font-size:1.05rem;">↻ 再玩一次</button>
+    </div>
+  </div>
+
+  <!-- 完整紀錄抽屜 -->
+  <div class="overlay hidden" id="logOverlay">
+    <div class="modal" style="text-align:left;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <strong style="font-size:1.15rem; color:#7dd3fc;">📜 行動紀錄</strong>
+        <button class="btn" id="closeLogBtn">關閉</button>
+      </div>
+      <div id="modalLogList" style="max-height:55vh; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:0.84rem;"></div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_DAYS = 12;
+
+    const TYPE_LABELS = {
+      explore: "探索",
+      supply: "維生",
+      build: "建造",
+      med: "醫療",
+      event: "應變"
+    };
+
+    // 20 張直覺易懂的卡牌 (附 structured chips 與 hover preview)
+    const CARD_LIBRARY = [
+      {
+        id: "salvage", name: "搜索殘骸", type: "explore", icon: "🛰️", cost: 1,
+        chips: [
+          { text: "🍞 食物 +14", cls: "fx-green" },
+          { text: "🔋 電力 +10", cls: "fx-yellow" },
+          { text: "🎲 機率 信標 +8%", cls: "fx-purple" }
+        ],
+        preview: { food: 14, energy: 10 },
+        play(s) {
+          changeStat(s, "food", 14);
+          changeStat(s, "energy", 10);
+          if (Math.random() < 0.45) {
+            changeBeacon(s, 8);
+            return "找到可用零件！食物+14、電力+10、信標+8%";
+          }
+          return "回收了可用物資：食物+14、電力+10";
+        }
+      },
+      {
+        id: "crystal", name: "採集結晶", type: "explore", icon: "💎", cost: 1,
+        chips: [
+          { text: "🔋 電力 +26", cls: "fx-yellow" },
+          { text: "❤️ 生命 -5", cls: "fx-red" }
+        ],
+        preview: { energy: 26, hp: -5 },
+        play(s) {
+          changeStat(s, "energy", 26);
+          changeStat(s, "hp", -5);
+          return "採集高能結晶：電力+26，但輕微灼傷生命-5";
+        }
+      },
+      {
+        id: "spring", name: "地下泉水", type: "explore", icon: "🌊", cost: 1,
+        chips: [
+          { text: "🍞 食物 +28", cls: "fx-green" },
+          { text: "🫧 氧氣 +6", cls: "fx-blue" }
+        ],
+        preview: { food: 28, o2: 6 },
+        play(s) {
+          changeStat(s, "food", 28);
+          changeStat(s, "o2", 6);
+          return "發現乾淨泉水：食物+28、氧氣+6";
+        }
+      },
+      {
+        id: "ruins", name: "外星遺跡", type: "explore", icon: "🏛️", cost: 2,
+        chips: [
+          { text: "📡 信標 +20%", cls: "fx-purple" },
+          { text: "🎲 隨機獎勵/風險", cls: "fx-blue" }
+        ],
+        preview: {},
+        play(s) {
+          changeBeacon(s, 20);
+          const r = Math.random();
+          if (r < 0.5) {
+            changeStat(s, "energy", 18);
+            changeStat(s, "o2", 12);
+            return "啟動遺跡能源！信標+20%、電力+18、氧氣+12";
+          } else if (r < 0.8) {
+            changeStat(s, "food", 16);
+            return "遺跡共振強化信標+20%，並獲得食物+16";
+          } else {
+            changeStat(s, "hp", -8);
+            return "信標+20%，但觸發防禦力場生命-8";
+          }
+        }
+      },
+      {
+        id: "survey_ridge", name: "高地勘測", type: "explore", icon: "🧭", cost: 1,
+        chips: [
+          { text: "📡 信標 +12%", cls: "fx-purple" },
+          { text: "🫧 氧氣 -4", cls: "fx-red" },
+          { text: "🃏 多抽 1 張牌", cls: "fx-blue" }
+        ],
+        preview: { o2: -4 },
+        play(s) {
+          changeBeacon(s, 12);
+          changeStat(s, "o2", -4);
+          drawCards(1);
+          return "完成高地勘測：信標+12%、氧氣-4、多抽 1 張牌";
+        }
+      },
+      {
+        id: "water_filter", name: "淨水過濾", type: "supply", icon: "🚰", cost: 1,
+        chips: [
+          { text: "🍞 食物 +22", cls: "fx-green" },
+          { text: "🔋 電力 -4", cls: "fx-red" }
+        ],
+        preview: { food: 22, energy: -4 },
+        play(s) {
+          changeStat(s, "food", 22);
+          changeStat(s, "energy", -4);
+          return "過濾飲水成功：食物+22、電力-4";
+        }
+      },
+      {
+        id: "ration", name: "應急口糧", type: "supply", icon: "🍞", cost: 0,
+        chips: [
+          { text: "🍞 食物 +15", cls: "fx-green" },
+          { text: "❤️ 生命 +6", cls: "fx-green" }
+        ],
+        preview: { food: 15, hp: 6 },
+        play(s) {
+          changeStat(s, "food", 15);
+          changeStat(s, "hp", 6);
+          return "免費使用應急口糧：食物+15、生命+6";
+        }
+      },
+      {
+        id: "o2_tank", name: "氧氣罐", type: "supply", icon: "🫧", cost: 1,
+        chips: [{ text: "🫧 氧氣 +28", cls: "fx-blue" }],
+        preview: { o2: 28 },
+        play(s) {
+          changeStat(s, "o2", 28);
+          return "更換氧氣罐：氧氣+28";
+        }
+      },
+      {
+        id: "solar_panel", name: "太陽能板", type: "supply", icon: "🔆", cost: 1,
+        chips: [
+          { text: "🔋 電力 +28", cls: "fx-yellow" },
+          { text: "🌪️ 沙塵暴減半", cls: "fx-red" }
+        ],
+        preview: { energy: 28 },
+        play(s) {
+          const gain = s.currentEvent.id === "storm" ? 14 : 28;
+          changeStat(s, "energy", gain);
+          return gain === 14 ? "沙塵暴遮蔽陽光，電力+14" : "太陽能板充電：電力+28";
+        }
+      },
+      {
+        id: "greenhouse", name: "藻類溫室", type: "supply", icon: "🌿", cost: 1,
+        chips: [
+          { text: "🫧 氧氣 +16", cls: "fx-blue" },
+          { text: "🍞 食物 +14", cls: "fx-green" },
+          { text: "🔋 電力 -6", cls: "fx-red" }
+        ],
+        preview: { o2: 16, food: 14, energy: -6 },
+        play(s) {
+          changeStat(s, "o2", 16);
+          changeStat(s, "food", 14);
+          changeStat(s, "energy", -6);
+          return "溫室運作：氧氣+16、食物+14、電力-6";
+        }
+      },
+      {
+        id: "medkit", name: "急救包", type: "med", icon: "🩹", cost: 1,
+        chips: [{ text: "❤️ 生命 +26", cls: "fx-green" }],
+        preview: { hp: 26 },
+        play(s) {
+          changeStat(s, "hp", 26);
+          return "包紮傷口：生命+26";
+        }
+      },
+      {
+        id: "stim_shot", name: "強心針", type: "med", icon: "💉", cost: 0,
+        chips: [
+          { text: "⚡ 行動力 +1", cls: "fx-yellow" },
+          { text: "❤️ 生命 +10", cls: "fx-green" },
+          { text: "🍞 食物 -6", cls: "fx-red" }
+        ],
+        preview: { hp: 10, food: -6 },
+        play(s) {
+          changeStat(s, "hp", 10);
+          changeStat(s, "food", -6);
+          s.ap += 1;
+          return "注射強心針！行動力+1、生命+10、食物-6";
+        }
+      },
+      {
+        id: "upgrade_filter", name: "升級過濾器", type: "build", icon: "⚙️", cost: 2,
+        chips: [
+          { text: "🫧 氧氣消耗 -3/天", cls: "fx-blue" },
+          { text: "🔋 電力 -8", cls: "fx-red" }
+        ],
+        preview: { energy: -8 },
+        play(s) {
+          changeStat(s, "energy", -8);
+          s.o2Reduction = Math.min(s.o2Reduction + 3, 9);
+          return "升級過濾器！以後每天少扣 3 氧氣";
+        }
+      },
+      {
+        id: "auto_turret", name: "防禦砲塔", type: "build", icon: "🛡️", cost: 2,
+        chips: [
+          { text: "🛡️ 護盾 +1", cls: "fx-blue" },
+          { text: "🔋 電力 -10", cls: "fx-red" }
+        ],
+        preview: { energy: -10 },
+        play(s) {
+          changeStat(s, "energy", -10);
+          s.shield += 1;
+          return "部署防禦砲塔：護盾+1（可抵擋一次扣血）";
+        }
+      },
+      {
+        id: "calibrate_beacon", name: "校準信標", type: "build", icon: "📡", cost: 1,
+        chips: [
+          { text: "📡 信標 +18%", cls: "fx-purple" },
+          { text: "🔋 電力 -10", cls: "fx-red" }
+        ],
+        preview: { energy: -10 },
+        play(s) {
+          changeStat(s, "energy", -10);
+          changeBeacon(s, 18);
+          return "校準救援信標：進度+18%！";
+        }
+      },
+      {
+        id: "boost_beacon", name: "超頻發射", type: "build", icon: "📶", cost: 2,
+        chips: [
+          { text: "📡 信標 +28%", cls: "fx-purple" },
+          { text: "🔋 電力 -18", cls: "fx-red" }
+        ],
+        preview: { energy: -18 },
+        play(s) {
+          changeStat(s, "energy", -18);
+          changeBeacon(s, 28);
+          return "超頻發射訊號：信標進度大增+28%！";
+        }
+      },
+      {
+        id: "cryo_tune", name: "節能休眠艙", type: "build", icon: "🧊", cost: 1,
+        chips: [
+          { text: "🍞 食物消耗 -3/天", cls: "fx-green" },
+          { text: "❤️ 生命 +8", cls: "fx-green" },
+          { text: "🔋 電力 -6", cls: "fx-red" }
+        ],
+        preview: { hp: 8, energy: -6 },
+        play(s) {
+          changeStat(s, "energy", -6);
+          changeStat(s, "hp", 8);
+          s.foodReduction = Math.min(s.foodReduction + 3, 9);
+          return "休眠艙優化：生命+8，以後每天少扣 3 食物";
+        }
+      },
+      {
+        id: "emergency_repair", name: "緊急修復", type: "event", icon: "🔧", cost: 1,
+        chips: [
+          { text: "❤️ 生命 +12", cls: "fx-green" },
+          { text: "🫧 氧氣 +14", cls: "fx-blue" },
+          { text: "🔋 電力 -8", cls: "fx-red" }
+        ],
+        preview: { hp: 12, o2: 14, energy: -8 },
+        play(s) {
+          changeStat(s, "hp", 12);
+          changeStat(s, "o2", 14);
+          changeStat(s, "energy", -8);
+          return "緊急修復漏氣：生命+12、氧氣+14";
+        }
+      },
+      {
+        id: "overcharge", name: "電池過載", type: "event", icon: "⚡", cost: 0,
+        chips: [
+          { text: "⚡ 行動力 +1", cls: "fx-yellow" },
+          { text: "🔋 電力 +22", cls: "fx-yellow" },
+          { text: "❤️ 生命 -8", cls: "fx-red" }
+        ],
+        preview: { energy: 22, hp: -8 },
+        play(s) {
+          changeStat(s, "energy", 22);
+          changeStat(s, "hp", -8);
+          s.ap += 1;
+          return "電池過載：電力+22、行動力+1，生命-8";
+        }
+      },
+      {
+        id: "emp_pulse", name: "電磁脈衝", type: "event", icon: "🌀", cost: 1,
+        chips: [
+          { text: "📡 信標 +10%", cls: "fx-purple" },
+          { text: "🛡️ 護盾 +1", cls: "fx-blue" },
+          { text: "🔋 電力 -12", cls: "fx-red" }
+        ],
+        preview: { energy: -12 },
+        play(s) {
+          changeStat(s, "energy", -12);
+          changeBeacon(s, 10);
+          s.shield += 1;
+          return "釋放電磁脈衝：信標+10%、護盾+1";
+        }
+      }
+    ];
+
+    const PLANET_EVENTS = [
+      { id: "calm", name: "平靜之夜", icon: "🌌", tone: "good", bg: "", pill: "沒有額外扣血", effects: {} },
+      { id: "storm", name: "沙塵暴", icon: "🌪️", tone: "warn", bg: "day-storm", pill: "今晚結束：氧氣額外 -4、生命 -6", effects: { o2: -4, hp: -6 } },
+      { id: "rad_rain", name: "輻射酸雨", icon: "☢️", tone: "danger", bg: "day-rad", pill: "今晚結束：生命 -9、氧氣 -3", effects: { hp: -9, o2: -3 } },
+      { id: "creature", name: "異星生物靠近", icon: "🦂", tone: "danger", bg: "day-rad", pill: "今晚結束：生命 -12（可用護盾擋掉）", effects: { hp: -12 } },
+      { id: "aurora", name: "極光之夜", icon: "✨", tone: "good", bg: "day-aurora", pill: "好運！今晚結束：電力 +10、信標 +6%", effects: { energy: 10, beacon: 6 } },
+      { id: "flare", name: "太陽耀斑", icon: "☀️", tone: "warn", bg: "day-storm", pill: "今晚結束：電力 +12、食物額外 -4", effects: { energy: 12, food: -4 } }
+    ];
+
+    const state = {
+      difficulty: "normal",
+      day: 1,
+      hp: 88, o2: 88, food: 88, energy: 72,
+      beacon: 0,
+      ap: 3, maxAp: 3,
+      o2Reduction: 0, foodReduction: 0, shield: 0,
+      deck: [], hand: [], discard: [],
+      currentEvent: PLANET_EVENTS[0],
+      keptIndex: -1,
+      redrawUsedThisTurn: false,
+      cardsPlayed: 0,
+      gameOver: false,
+      logs: []
+    };
+
+    const el = {
+      cosmosBg: document.getElementById("cosmosBg"),
+      starsLayer: document.getElementById("starsLayer"),
+      floatLayer: document.getElementById("floatLayer"),
+      diffBadge: document.getElementById("diffBadge"),
+      beaconText: document.getElementById("beaconText"),
+      beaconFill: document.getElementById("beaconFill"),
+      dayText: document.getElementById("dayText"),
+      dayFill: document.getElementById("dayFill"),
+      eventBanner: document.getElementById("eventBanner"),
+      eventIcon: document.getElementById("eventIcon"),
+      eventTitle: document.getElementById("eventTitle"),
+      eventEffectPill: document.getElementById("eventEffectPill"),
+      buffChips: document.getElementById("buffChips"),
+      apOrbs: document.getElementById("apOrbs"),
+      apCountText: document.getElementById("apCountText"),
+      redrawBtn: document.getElementById("redrawBtn"),
+      endDayBtn: document.getElementById("endDayBtn"),
+      hintBar: document.getElementById("hintBar"),
+      hintText: document.getElementById("hintText"),
+      handGrid: document.getElementById("handGrid"),
+      recentLogText: document.getElementById("recentLogText"),
+      deckCountText: document.getElementById("deckCountText"),
+      startOverlay: document.getElementById("startOverlay"),
+      helpOverlay: document.getElementById("helpOverlay"),
+      endOverlay: document.getElementById("endOverlay"),
+      logOverlay: document.getElementById("logOverlay"),
+      dayTransOverlay: document.getElementById("dayTransOverlay"),
+      dayTransTitle: document.getElementById("dayTransTitle"),
+      dayTransList: document.getElementById("dayTransList"),
+      modalLogList: document.getElementById("modalLogList"),
+      endTitle: document.getElementById("endTitle"),
+      endSub: document.getElementById("endSub"),
+      endReason: document.getElementById("endReason"),
+      resDays: document.getElementById("resDays"),
+      resBeacon: document.getElementById("resBeacon"),
+      resCards: document.getElementById("resCards")
+    };
+
+    function createStars() {
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < 65; i++) {
+        const star = document.createElement("div");
+        star.className = "star";
+        const size = Math.random() * 2.4 + 1;
+        star.style.width = `${size}px`;
+        star.style.height = `${size}px`;
+        star.style.left = `${Math.random() * 100}%`;
+        star.style.top = `${Math.random() * 72}%`;
+        star.style.setProperty("--dur", `${(Math.random() * 3.5 + 2.2).toFixed(1)}s`);
+        frag.appendChild(star);
+      }
+      el.starsLayer.appendChild(frag);
+    }
+
+    function clamp(v, min = 0, max = 100) {
+      return Math.max(min, Math.min(max, Math.round(v)));
+    }
+
+    function shuffle(arr) {
+      const c = [...arr];
+      for (let i = c.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [c[i], c[j]] = [c[j], c[i]];
+      }
+      return c;
+    }
+
+    function getCard(id) {
+      return CARD_LIBRARY.find(c => c.id === id);
+    }
+
+    function getDailyCost() {
+      const base = state.difficulty === "easy" ? 7 : state.difficulty === "hard" ? 13 : 10;
+      const eBase = state.difficulty === "easy" ? 4 : state.difficulty === "hard" ? 8 : 6;
+      return {
+        o2: Math.max(2, base - state.o2Reduction),
+        food: Math.max(2, base - state.foodReduction),
+        energy: eBase
+      };
+    }
+
+    function addLog(text) {
+      state.logs.unshift(`[第 ${state.day} 天] ${text}`);
+      el.recentLogText.textContent = `📝 ${text}`;
+      el.modalLogList.innerHTML = state.logs.slice(0, 35)
+        .map(t => `<div style="padding:6px 10px; background:rgba(255,255,255,0.05); border-radius:8px; border-left:3px solid var(--cyan);">${t}</div>`)
+        .join("");
+    }
+
+    function spawnFloat(text, color, targetId) {
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const span = document.createElement("div");
+      span.className = "float-text";
+      span.textContent = text;
+      span.style.color = color;
+      span.style.left = `${rect.left + rect.width / 2 + (Math.random() * 24 - 12)}px`;
+      span.style.top = `${rect.top + 6}px`;
+      el.floatLayer.appendChild(span);
+      setTimeout(() => span.remove(), 1200);
+    }
+
+    function changeStat(s, key, amount) {
+      s[key] = clamp(s[key] + amount);
+      const map = {
+        hp: ["❤️", "#fb7185", "cardHp"],
+        o2: ["🫧", "#38bdf8", "cardO2"],
+        food: ["🍞", "#34d399", "cardFood"],
+        energy: ["🔋", "#facc15", "cardEnergy"]
+      };
+      const [icon, color, id] = map[key];
+      spawnFloat(`${amount > 0 ? "+" : ""}${amount} ${icon}`, color, id);
+    }
+
+    function changeBeacon(s, amount) {
+      s.beacon = clamp(s.beacon + amount);
+      spawnFloat(`+${amount}% 📡`, "#e879f9", "beaconFill");
+    }
+
+    function drawCards(n) {
+      for (let i = 0; i < n; i++) {
+        if (state.deck.length === 0) {
+          if (state.discard.length === 0) break;
+          state.deck = shuffle(state.discard);
+          state.discard = [];
+        }
+        state.hand.push(state.deck.pop());
+      }
+    }
+
+    function pickEvent(day) {
+      if (day === 1) return PLANET_EVENTS[0];
+      if (Math.random() < 0.28) return PLANET_EVENTS[0];
+      const pool = PLANET_EVENTS.slice(1);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function startGame(diff = state.difficulty) {
+      state.difficulty = diff;
+      state.day = 1;
+      const preset = {
+        easy:   { hp: 95, o2: 95, food: 95, energy: 85, label: "輕鬆模式" },
+        normal: { hp: 88, o2: 88, food: 88, energy: 72, label: "標準模式" },
+        hard:   { hp: 75, o2: 76, food: 76, energy: 60, label: "嚴苛模式" }
+      }[diff];
+
+      state.hp = preset.hp;
+      state.o2 = preset.o2;
+      state.food = preset.food;
+      state.energy = preset.energy;
+      state.beacon = 0;
+      state.ap = 3;
+      state.maxAp = 3;
+      state.o2Reduction = 0;
+      state.foodReduction = 0;
+      state.shield = 0;
+      state.deck = shuffle(CARD_LIBRARY.map(c => c.id));
+      state.hand = [];
+      state.discard = [];
+      state.keptIndex = -1;
+      state.redrawUsedThisTurn = false;
+      state.cardsPlayed = 0;
+      state.gameOver = false;
+      state.logs = [];
+      state.currentEvent = pickEvent(1);
+
+      drawCards(5);
+      el.diffBadge.textContent = preset.label;
+      addLog("遊戲開始！點擊下方卡牌開始生存吧。");
+
+      el.startOverlay.classList.add("hidden");
+      el.endOverlay.classList.add("hidden");
+      clearHoverPreview();
+      renderAll();
+    }
+
+    function playCard(index) {
+      if (state.gameOver) return;
+      const cardId = state.hand[index];
+      const card = getCard(cardId);
+      if (!card || state.ap < card.cost) return;
+
+      clearHoverPreview();
+      const domCard = el.handGrid.children[index];
+      if (domCard) domCard.classList.add("playing");
+
+      state.ap -= card.cost;
+      state.cardsPlayed += 1;
+
+      setTimeout(() => {
+        state.hand.splice(index, 1);
+        state.discard.push(cardId);
+        if (state.keptIndex === index) state.keptIndex = -1;
+        else if (state.keptIndex > index) state.keptIndex -= 1;
+
+        const msg = card.play(state);
+        addLog(`【${card.name}】${msg}`);
+        if (!checkWinOrLoss()) renderAll();
+      }, 220);
+    }
+
+    function toggleKeep(e, index) {
+      e.stopPropagation();
+      state.keptIndex = state.keptIndex === index ? -1 : index;
+      renderAll();
+    }
+
+    function redrawHand() {
+      if (state.gameOver || state.redrawUsedThisTurn || state.ap < 1) return;
+      state.ap -= 1;
+      state.redrawUsedThisTurn = true;
+
+      const keptId = state.keptIndex >= 0 ? state.hand[state.keptIndex] : null;
+      state.hand.forEach((id, i) => {
+        if (i !== state.keptIndex) state.discard.push(id);
+      });
+      state.hand = keptId ? [keptId] : [];
+      state.keptIndex = keptId ? 0 : -1;
+      drawCards(5 - state.hand.length);
+      addLog("消耗 1⚡ 重抽了手牌！");
+      renderAll();
+    }
+
+    function endDay() {
+      if (state.gameOver) return;
+      const cost = getDailyCost();
+      const ev = state.currentEvent.effects || {};
+      const lines = [];
+
+      changeStat(state, "o2", -cost.o2);
+      changeStat(state, "food", -cost.food);
+      changeStat(state, "energy", -cost.energy);
+      lines.push(`基礎消耗：🫧 氧氣 -${cost.o2}、🍞 食物 -${cost.food}、🔋 電力 -${cost.energy}`);
+
+      if (ev.hp) {
+        if (ev.hp < 0 && state.shield > 0) {
+          state.shield -= 1;
+          lines.push(`🛡️ 護盾成功擋掉了「${state.currentEvent.name}」的傷害！`);
+          addLog(`護盾抵擋了 ${state.currentEvent.name} 的扣血！`);
+        } else {
+          changeStat(state, "hp", ev.hp);
+          lines.push(`${state.currentEvent.icon} ${state.currentEvent.name}：❤️ 生命 ${ev.hp}`);
+        }
+      }
+      if (ev.o2) { changeStat(state, "o2", ev.o2); lines.push(`環境影響：🫧 氧氣 ${ev.o2 > 0 ? "+" : ""}${ev.o2}`); }
+      if (ev.food) { changeStat(state, "food", ev.food); lines.push(`環境影響：🍞 食物 ${ev.food > 0 ? "+" : ""}${ev.food}`); }
+      if (ev.energy) { changeStat(state, "energy", ev.energy); lines.push(`環境影響：🔋 電力 ${ev.energy > 0 ? "+" : ""}${ev.energy}`); }
+      if (ev.beacon) { changeBeacon(state, ev.beacon); lines.push(`✨ 極光加速：📡 信標 +${ev.beacon}%`); }
+
+      if (checkWinOrLoss()) {
+        renderAll();
+        return;
+      }
+
+      if (state.day >= MAX_DAYS) {
+        finishGame(false, "你撐過了 12 天，但救援信標還沒充到 100%，救援船沒能找到你。");
+        return;
+      }
+
+      state.day += 1;
+      state.ap = state.maxAp;
+      state.redrawUsedThisTurn = false;
+
+      const keptId = state.keptIndex >= 0 ? state.hand[state.keptIndex] : null;
+      state.hand.forEach((id, i) => {
+        if (i !== state.keptIndex) state.discard.push(id);
+      });
+      state.hand = keptId ? [keptId] : [];
+      state.keptIndex = keptId ? 0 : -1;
+      drawCards(5 - state.hand.length);
+
+      state.currentEvent = pickEvent(state.day);
+      addLog(`進入第 ${state.day} 天，天氣：${state.currentEvent.name}`);
+
+      // 顯示簡短清晰的跨日過場
+      el.dayTransTitle.textContent = `🌙 第 ${state.day} 天開始`;
+      el.dayTransList.innerHTML = lines.map(l => `<div>${l}</div>`).join("") +
+        `<div style="margin-top:8px; color:#7dd3fc;">今日天氣：${state.currentEvent.icon} ${state.currentEvent.name}</div>`;
+      el.dayTransOverlay.classList.remove("hidden");
+
+      renderAll();
+      setTimeout(() => el.dayTransOverlay.classList.add("hidden"), 1650);
+    }
+
+    function checkWinOrLoss() {
+      if (state.beacon >= 100) {
+        finishGame(true, "成功將救援信標充到 100%！搜救船已鎖定座標抵達，你獲救了！");
+        return true;
+      }
+      if (state.hp <= 0) { finishGame(false, "生命值歸零了。"); return true; }
+      if (state.o2 <= 0) { finishGame(false, "氧氣耗盡了。"); return true; }
+      if (state.food <= 0) { finishGame(false, "食物耗盡了。"); return true; }
+      if (state.energy <= 0) { finishGame(false, "電力耗盡了。"); return true; }
+      return false;
+    }
+
+    function finishGame(isWin, reason) {
+      state.gameOver = true;
+      el.endTitle.textContent = isWin ? "🎉 救援船抵達！" : "💀 求生失敗";
+      el.endSub.textContent = isWin ? "恭喜過關" : "再試一次吧";
+      el.endReason.textContent = reason;
+      el.resDays.textContent = `${state.day} 天`;
+      el.resBeacon.textContent = `${state.beacon}%`;
+      el.resCards.textContent = state.cardsPlayed;
+      el.endOverlay.classList.remove("hidden");
+    }
+
+    // 滑鼠移到卡牌上預覽上方數值變化
+    function applyHoverPreview(preview = {}) {
+      const map = { hp: "Hp", o2: "O2", food: "Food", energy: "Energy" };
+      Object.entries(map).forEach(([key, suffix]) => {
+        const card = document.getElementById(`card${suffix}`);
+        const tag = document.getElementById(`prev${suffix}`);
+        const val = preview[key];
+        card.classList.remove("preview-gain", "preview-loss");
+        tag.className = "stat-preview-tag";
+        if (val > 0) {
+          card.classList.add("preview-gain");
+          tag.textContent = `+${val}`;
+          tag.classList.add("show-gain");
+        } else if (val < 0) {
+          card.classList.add("preview-loss");
+          tag.textContent = `${val}`;
+          tag.classList.add("show-loss");
+        }
+      });
+    }
+
+    function clearHoverPreview() {
+      applyHoverPreview({});
+    }
+
+    function updateSmartHint() {
+      el.hintBar.className = "hint-bar";
+      if (state.ap === 0) {
+        el.hintBar.classList.add("ready");
+        el.hintText.textContent = "行動力用完了！請點擊右側發光的「🌙 結束今天」進入下一天。";
+      } else if (state.o2 <= 30) {
+        el.hintBar.classList.add("urgent");
+        el.hintText.textContent = "氧氣偏低！建議優先使用「🫧 氧氣」相關卡牌，避免歸零失敗。";
+      } else if (state.food <= 30) {
+        el.hintBar.classList.add("urgent");
+        el.hintText.textContent = "食物偏低！建議優先補充「🍞 食物」卡牌。";
+      } else if (state.hp <= 30) {
+        el.hintBar.classList.add("urgent");
+        el.hintText.textContent = "生命危險！快使用「🩹 急救包」或「🛡️ 防禦砲塔」。";
+      } else if (state.energy <= 25) {
+        el.hintBar.classList.add("urgent");
+        el.hintText.textContent = "電力不足！快使用「🔆 太陽能板」或「💎 採集結晶」補電。";
+      } else if (state.beacon >= 70) {
+        el.hintText.textContent = "快成功了！多打「📡 救援信標」卡牌，充到 100% 就直接獲勝！";
+      } else {
+        el.hintText.textContent = "點擊下方卡牌即可打出；滑鼠移到卡牌上可預覽上方數值變化！";
+      }
+    }
+
+    function renderAll() {
+      const cost = getDailyCost();
+
+      // 頂部進度
+      el.beaconText.textContent = `${state.beacon}% / 100%`;
+      el.beaconFill.style.width = `${state.beacon}%`;
+      el.dayText.textContent = `第 ${state.day} / ${MAX_DAYS} 天`;
+      el.dayFill.style.width = `${(state.day / MAX_DAYS) * 100}%`;
+
+      // 四項數值與每日消耗提示
+      const updateStat = (suffix, val, drainText) => {
+        document.getElementById(`val${suffix}`).textContent = val;
+        document.getElementById(`bar${suffix}`).style.width = `${val}%`;
+        document.getElementById(`card${suffix}`).classList.toggle("danger", val <= 25);
+        if (drainText) document.getElementById(`drain${suffix}`).textContent = drainText;
+      };
+      updateStat("Hp", state.hp, null);
+      updateStat("O2", state.o2, `-${cost.o2} / 天`);
+      updateStat("Food", state.food, `-${cost.food} / 天`);
+      updateStat("Energy", state.energy, `-${cost.energy} / 天`);
+
+      // 環境事件
+      el.cosmosBg.className = `cosmos-bg ${state.currentEvent.bg || ""}`;
+      el.eventBanner.className = `panel event-banner ${state.currentEvent.tone || ""}`;
+      el.eventIcon.textContent = state.currentEvent.icon;
+      el.eventTitle.textContent = state.currentEvent.name;
+      el.eventEffectPill.textContent = state.currentEvent.pill;
+
+      const buffs = [];
+      if (state.shield > 0) buffs.push(`<span class="chip">🛡️ 護盾 ×${state.shield}</span>`);
+      if (state.o2Reduction > 0) buffs.push(`<span class="chip">🫧 氧氣 -${state.o2Reduction}/天</span>`);
+      if (state.foodReduction > 0) buffs.push(`<span class="chip">🍞 食物 -${state.foodReduction}/天</span>`);
+      el.buffChips.innerHTML = buffs.join("");
+
+      // 行動力
+      el.apOrbs.innerHTML = "";
+      const totalOrbs = Math.max(state.maxAp, state.ap);
+      for (let i = 0; i < totalOrbs; i++) {
+        const orb = document.createElement("div");
+        orb.className = `ap-orb ${i < state.ap ? "active" : ""}`;
+        orb.textContent = "⚡";
+        el.apOrbs.appendChild(orb);
+      }
+      el.apCountText.textContent = `${state.ap}/${state.maxAp}`;
+      el.redrawBtn.disabled = state.redrawUsedThisTurn || state.ap < 1 || state.gameOver;
+      el.endDayBtn.classList.toggle("pulse-ready", state.ap === 0 && !state.gameOver);
+
+      updateSmartHint();
+
+      // 手牌渲染
+      el.handGrid.innerHTML = "";
+      state.hand.forEach((id, idx) => {
+        const c = getCard(id);
+        const playable = state.ap >= c.cost;
+        const kept = idx === state.keptIndex;
+
+        const div = document.createElement("div");
+        div.className = `card type-${c.type} ${!playable ? "disabled" : ""} ${kept ? "keep-selected" : ""}`;
+        div.innerHTML = `
+          <div class="card-top">
+            <span class="card-cost-pill">⚡${c.cost}</span>
+            <span class="card-type-tag">${TYPE_LABELS[c.type]}</span>
+          </div>
+          <div class="card-icon">${c.icon}</div>
+          <div class="card-title">${c.name}</div>
+          <div class="effect-chips">
+            ${c.chips.map(ch => `<span class="fx-chip ${ch.cls}">${ch.text}</span>`).join("")}
+          </div>
+          ${!playable ? '<div class="no-ap-banner">行動力不足</div>' : ""}
+          <button class="card-keep-btn ${kept ? "active" : ""}" title="留到明天不棄掉">
+            ${kept ? "📌 已鎖定留到明天" : "📌 鎖定保留"}
+          </button>
+        `;
+
+        div.addEventListener("mouseenter", () => applyHoverPreview(c.preview));
+        div.addEventListener("mouseleave", clearHoverPreview);
+        div.addEventListener("click", () => playCard(idx));
+        div.querySelector(".card-keep-btn").addEventListener("click", e => toggleKeep(e, idx));
+
+        el.handGrid.appendChild(div);
+      });
+
+      el.deckCountText.textContent = `牌庫 ${state.deck.length} · 棄牌 ${state.discard.length}`;
+    }
+
+    // 綁定按鈕事件
+    document.querySelectorAll(".diff-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".diff-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.difficulty = btn.dataset.diff;
+      });
+    });
+
+    document.getElementById("startGameBtn").addEventListener("click", () => startGame(state.difficulty));
+    document.getElementById("retryBtn").addEventListener("click", () => startGame(state.difficulty));
+    document.getElementById("restartTopBtn").addEventListener("click", () => el.startOverlay.classList.remove("hidden"));
+    document.getElementById("helpBtn").addEventListener("click", () => el.helpOverlay.classList.remove("hidden"));
+    document.getElementById("closeHelpBtn").addEventListener("click", () => el.helpOverlay.classList.add("hidden"));
+    document.getElementById("openLogBtn").addEventListener("click", () => el.logOverlay.classList.remove("hidden"));
+    document.getElementById("closeLogBtn").addEventListener("click", () => el.logOverlay.classList.add("hidden"));
+    el.redrawBtn.addEventListener("click", redrawHand);
+    el.endDayBtn.addEventListener("click", endDay);
+
+    createStars();
+  </script>
+</body>
+</html>
